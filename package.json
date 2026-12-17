@@ -1,0 +1,76 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "opportunity-radar",
+  "title": "Opportunity Radar",
+  "description": "Browse product requests, switching stories, fast-growing repositories and launches. Pin a personal feed in Raycast.",
+  "icon": "radar.png",
+  "author": "charly",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "browse",
+      "title": "Browse Public Channels",
+      "subtitle": "Opportunity Radar",
+      "description": "Explore the five channels and discover related posts in the local preview.",
+      "keywords": [
+        "opportunity",
+        "radar",
+        "github",
+        "reddit",
+        "product hunt",
+        "agentrouter"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "similar",
+      "title": "Find Similar Posts",
+      "subtitle": "Opportunity Radar",
+      "description": "Choose a story and discover requests with similar needs.",
+      "mode": "view"
+    },
+    {
+      "name": "create-feed",
+      "title": "Create Custom Feed",
+      "subtitle": "Opportunity Radar",
+      "description": "Choose topics, products and sources for a personal widget.",
+      "mode": "view"
+    },
+    {
+      "name": "feeds",
+      "title": "Manage Feeds",
+      "subtitle": "Opportunity Radar",
+      "description": "View or edit saved feeds, pin a feed, or return to the public widget.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "radar",
+      "title": "Opportunity Radar",
+      "description": "Open a story from the public channels or your pinned feed."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "^5.9.3",
+    "prettier": "^3.6.2"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src package.json"
+  }
+}
