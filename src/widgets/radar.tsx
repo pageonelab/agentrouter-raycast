@@ -8,14 +8,14 @@ import {
   Widget,
 } from "@raycast/api";
 import { glyph, palette } from "../icons";
-import { channels } from "../stories";
+import { channels, openTitle, trackTitle } from "../stories";
 import { useRadar } from "../radar";
 import { publicPicks } from "../picks";
 import { wallet, dashboard } from "../account";
 import { useLibrary } from "../storage";
 
 function launch(
-  name: "browse" | "similar" | "create-feed" | "feeds",
+  name: "browse" | "create-feed" | "feeds",
   context?: { story: string } | { feedId: string; story?: string },
 ) {
   return launchCommand({
@@ -158,13 +158,9 @@ export default function Radar() {
                       : launch("browse", { story: s.id })
                   }
                 />
+                <Action.OpenInBrowser title={openTitle(s)} url={s.url} />
                 <Action
-                  title="Find Similar Posts"
-                  icon={Icon.MagnifyingGlass}
-                  onAction={() => launch("similar", { story: s.id })}
-                />
-                <Action
-                  title="Track Similar Posts"
+                  title={trackTitle(s)}
                   icon={Icon.Pin}
                   onAction={() => launch("create-feed", { story: s.id })}
                 />

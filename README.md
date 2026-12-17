@@ -19,7 +19,7 @@ Leave the development command running. Open **Browse Public Channels** in Raycas
 
 ## Find a problem worth solving
 
-Open **Browse Public Channels** and choose a channel. Open **Actions** and choose **Open Original Post** to read the source.
+Open **Browse Public Channels** and choose a channel. Select an item and press Enter to open the original Reddit or X post, GitHub repository or issue, or Product Hunt page.
 
 | Channel | What you’ll find |
 | --- | --- |
@@ -35,10 +35,12 @@ AgentRouter refreshes the public channels every six hours. Rankings reflect each
 
 Suppose a small team is moving from Slack to Discord to cut costs. How many other teams are looking for a cheaper chat app?
 
-1. Select a post and press Enter for **Find Similar Posts**. Results are ordered by shared topics.
-2. Choose **Track Similar Posts**. Edit the suggested products, topics, and sources.
+1. Select a post. If you see a related post count under **Explore**, click it to compare discussions. The **Compare Related Posts** command lists only discussions that have matches.
+2. Choose **Track Similar Posts** to edit the products, topics, and sources. You can start a feed even if there are no related posts yet.
 3. Choose **Continue to Save** to preview local matches, then **Save and Pin Locally**.
 4. In **Manage Widgets**, enable **Opportunity Radar**. Choose **Cards** for larger headlines or **Compact List** for more posts.
+
+Comparison runs locally. It looks for two or more shared terms in discussion titles and skips common words. It does not start a web search or use credits. Choose **Track Repository** on GitHub Trending or **Track This Product** on Product Hunt to start a feed for a specific project.
 
 To start from scratch, open **Create Custom Feed**. Try `Slack, Discord, Microsoft Teams` under **Products** and `team chat, meeting notes` under **Include**. Local feeds match any listed product or phrase in the public posts from your selected sources.
 

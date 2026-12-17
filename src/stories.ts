@@ -48,3 +48,17 @@ export type Story = {
   partial?: boolean;
   published?: string;
 };
+
+export function openTitle(story: Story) {
+  if (story.channel === "repos") return "Open Repository";
+  if (story.channel === "requests") return "Open Issue";
+  return "Open on " + story.source;
+}
+
+export function trackTitle(story: Story) {
+  if (story.channel === "repos") return "Track Repository";
+  if (story.channel === "launches") return "Track This Product";
+  return story.channel === "requests"
+    ? "Track Similar Issues"
+    : "Track Similar Posts";
+}

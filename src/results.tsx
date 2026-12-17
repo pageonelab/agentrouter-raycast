@@ -1,49 +1,72 @@
 import { useRadar } from "./radar";
-import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  List,
+  Keyboard,
+  useNavigation,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
 import { markOpened } from "./picks";
 import { FeedForm } from "./create-feed";
 import { channelTile, sourceIcons } from "./icons";
 import { storyDetail } from "./detail";
-import { Feed, related } from "./matching";
-import { channels, Channel, Source, Story } from "./stories";
+import { Feed, related, RelatedPost } from "./matching";
+import {
+  channels,
+  Channel,
+  Source,
+  Story,
+  openTitle,
+  trackTitle,
+} from "./stories";
 
 function Actions({
   story,
-  seed,
+  relatedPosts,
+  compareOnly,
   feed,
 }: {
   story: Story;
-  seed?: Story;
+  relatedPosts: RelatedPost[];
+  compareOnly?: boolean;
   feed?: Feed;
 }) {
   return (
     <ActionPanel title={story.title}>
       <ActionPanel.Section>
-        {seed ? (
+        {!compareOnly && (
+          <Action.OpenInBrowser title={openTitle(story)} url={story.url} />
+        )}
+        {relatedPosts.length > 0 && (
           <Action.Push
-            title="Track Similar Posts"
-            icon={Icon.Pin}
-            target={<FeedForm seed={seed} />}
-          />
-        ) : (
-          <Action.Push
-            title="Find Similar Posts"
+            title={`View ${relatedPosts.length} Related ${relatedPosts.length === 1 ? "Post" : "Posts"}`}
             icon={Icon.MagnifyingGlass}
-            target={<Results seed={story} />}
+            target={
+              <Results comparison={{ seed: story, matches: relatedPosts }} />
+            }
           />
         )}
-        <Action.OpenInBrowser title="Open Original Post" url={story.url} />
-        {!seed && (
+        {compareOnly && (
+          <Action.OpenInBrowser title={openTitle(story)} url={story.url} />
+        )}
+        {story.channel !== "repos" && story.channel !== "launches" && (
           <Action.Push
-            title="Track Similar Posts"
+            title={trackTitle(story)}
             icon={Icon.Pin}
             target={<FeedForm seed={story} />}
           />
         )}
-        {story.product && (
+        {(story.product ||
+          story.channel === "repos" ||
+          story.channel === "launches") && (
           <Action.Push
-            title="Track This Product"
+            title={
+              story.channel === "requests"
+                ? "Track Repository"
+                : trackTitle(story)
+            }
             icon={Icon.Bell}
             shortcut={{
               macOS: { modifiers: ["cmd", "shift"], key: "t" },
@@ -52,7 +75,7 @@ function Actions({
             target={<FeedForm seed={story} mode="product" />}
           />
         )}
-        {story.product && (
+        {story.channel === "launches" && story.product && (
           <Action.Push
             title="Track My Competitors"
             icon={Icon.ArrowLeftRight}
@@ -79,7 +102,6 @@ function Actions({
           content={[
             story.headline,
             story.summary,
-            story.insight,
             story.url,
             "Opportunity Radar",
           ]
@@ -93,40 +115,43 @@ function Actions({
 
 export function Results({
   channel,
-  seed,
+  comparison,
+  compareOnly,
   feed,
   selected,
   source,
 }: {
   channel?: Channel;
-  seed?: Story;
+  comparison?: { seed: Story; matches: RelatedPost[] };
+  compareOnly?: boolean;
   feed?: Feed;
   selected?: string;
   source?: Source;
 }) {
+  const { push } = useNavigation();
   const [filter, setFilter] = useState<string>(channel ?? "all");
-  const [topic, setTopic] = useState<string>("all");
+  const seed = comparison?.seed;
   const { posts: stories, pool, label, forFeed, checks, loading } = useRadar();
   const scheduled = checks.find((c) => c.id === feed?.id);
-  const similar = seed ? related(seed, pool) : [];
-  const shared = new Set(similar.flatMap(({ overlap }) => overlap));
-  const mainTopic = seed?.topics[0];
-  const allTopics =
-    mainTopic && similar.every(({ overlap }) => overlap.includes(mainTopic))
-      ? mainTopic
-      : "All topics";
-  const results = seed
-    ? similar.filter(
-        ({ overlap }) => topic === "all" || overlap.includes(topic),
-      )
-    : (feed
-        ? forFeed(feed)
-        : stories.filter(
-            (s) =>
-              (!source || source === s.source) &&
-              (filter === "all" || s.channel === filter),
-          )
-      ).map((post) => ({ post, overlap: [] as string[] }));
+  // Use the exact matches counted on the previous screen, even if a refresh runs.
+  const results = (
+    comparison?.matches ??
+    (feed
+      ? forFeed(feed)
+      : stories.filter(
+          (s) =>
+            (!source || source === s.source) &&
+            (filter === "all" || s.channel === filter),
+        )
+    ).map((post) => ({ post, overlap: [] as string[] }))
+  )
+    .map((entry) => ({
+      ...entry,
+      relatedPosts: comparison
+        ? []
+        : related(entry.post, feed ? pool : stories),
+    }))
+    .filter((entry) => !compareOnly || entry.relatedPosts.length > 0);
   const [focused, setFocused] = useState<string | undefined>(selected);
   const visible = results.find(({ post }) => post.id === focused)?.post;
   useEffect(() => {
@@ -146,7 +171,11 @@ export function Results({
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(entry);
   }
-  const title = seed ? "Similar posts" : (feed?.name ?? "Search posts");
+  const title = seed
+    ? "Search related posts"
+    : compareOnly
+      ? "Choose a discussion to compare"
+      : (feed?.name ?? "Search posts");
   return (
     <List
       isLoading={loading}
@@ -156,20 +185,7 @@ export function Results({
       onSelectionChange={(id) => setFocused(id ?? undefined)}
       searchBarPlaceholder={title}
       searchBarAccessory={
-        seed ? (
-          <List.Dropdown
-            tooltip="Filter similar posts by topic"
-            value={topic}
-            onChange={setTopic}
-          >
-            <List.Dropdown.Item title={allTopics} value="all" />
-            {seed.topics
-              .filter((t) => shared.has(t) && t !== allTopics)
-              .map((t) => (
-                <List.Dropdown.Item key={t} value={t} title={t} />
-              ))}
-          </List.Dropdown>
-        ) : !feed ? (
+        !comparison && !compareOnly && !feed ? (
           <List.Dropdown
             tooltip="Filter by channel"
             value={filter}
@@ -198,17 +214,29 @@ export function Results({
     >
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
-        title={scheduled ? "No scheduled matches yet" : "No matching posts"}
+        title={
+          compareOnly
+            ? "No related discussions found"
+            : scheduled
+              ? "No scheduled matches yet"
+              : "No matching posts"
+        }
         description={
-          scheduled
-            ? "Manage daily updates on the dashboard."
-            : "Try another topic or adjust the source filters."
+          compareOnly
+            ? "Clear the search or browse all posts in this update."
+            : scheduled
+              ? "Manage daily updates on the dashboard."
+              : "Try another topic or adjust the source filters."
         }
         actions={
-          seed ? (
+          compareOnly ? (
+            <ActionPanel>
+              <Action.Push title="Browse All Posts" target={<Results />} />
+            </ActionPanel>
+          ) : seed ? (
             <ActionPanel>
               <Action.Push
-                title="Track Similar Posts"
+                title={trackTitle(seed)}
                 target={<FeedForm seed={seed} />}
               />
             </ActionPanel>
@@ -230,13 +258,13 @@ export function Results({
             scheduled
               ? "Daily updates · " + scheduled.status
               : seed
-                ? "Related posts"
+                ? seed.byline
                 : [source, entries[0]?.post.stale ? "Cached" : label]
                     .filter(Boolean)
                     .join(" · ")
           }
         >
-          {entries.map(({ post, overlap }) => {
+          {entries.map(({ post, overlap, relatedPosts }) => {
             return (
               <List.Item
                 key={post.id}
@@ -252,16 +280,34 @@ export function Results({
                 ]}
                 accessories={[
                   {
-                    text: post.age,
+                    text: compareOnly
+                      ? relatedPosts.length + " related"
+                      : post.age,
                     tooltip: post.activity,
                   },
                 ]}
-                detail={
-                  <List.Item.Detail
-                    markdown={storyDetail(post, seed, overlap)}
+                detail={storyDetail(post, overlap, {
+                  count: relatedPosts.length,
+                  compare: relatedPosts.length
+                    ? () =>
+                        push(
+                          <Results
+                            comparison={{ seed: post, matches: relatedPosts }}
+                          />,
+                        )
+                    : undefined,
+                  track: feed
+                    ? undefined
+                    : () => push(<FeedForm seed={post} />),
+                })}
+                actions={
+                  <Actions
+                    story={post}
+                    relatedPosts={relatedPosts}
+                    compareOnly={compareOnly}
+                    feed={feed}
                   />
                 }
-                actions={<Actions story={post} seed={seed} feed={feed} />}
               />
             );
           })}
