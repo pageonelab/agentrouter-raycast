@@ -1,19 +1,22 @@
 import {
   Action,
   ActionPanel,
+  getPreferenceValues,
   Icon,
   launchCommand,
   LaunchType,
   Widget,
 } from "@raycast/api";
-import { icons } from "../icons";
-import { stories } from "../stories";
-import { matches } from "../matching";
+import { glyph, palette } from "../icons";
+import { channels } from "../stories";
+import { useRadar } from "../radar";
+import { publicPicks } from "../picks";
+import { wallet, dashboard } from "../account";
 import { useLibrary } from "../storage";
 
 function launch(
   name: "browse" | "similar" | "create-feed" | "feeds",
-  context?: { story: string } | { feedId: string },
+  context?: { story: string } | { feedId: string; story?: string },
 ) {
   return launchCommand({
     name,
@@ -24,14 +27,34 @@ function launch(
 
 export default function Radar() {
   const { library, error } = useLibrary(true);
+  const compact =
+    getPreferenceValues<{ layout: "tiles" | "rows" }>().layout === "rows";
   const active = library?.feeds.find((f) => f.id === library.pin);
-  const items = active ? matches(active) : stories.slice(0, 3);
+  const { posts: stories, checks, label, loading, forFeed } = useRadar();
+  const check = checks.find((c) => c.id === active?.id);
+  const items = active
+    ? forFeed(active)
+    : publicPicks(stories).slice(0, compact ? 9 : 12);
   return (
     <Widget.List
-      layout={Widget.List.Layout.Rows}
-      isLoading={!library && !error}
+      layout={compact ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}
+      isLoading={loading || (!library && !error)}
       actions={
         <ActionPanel>
+          {check?.warning && (
+            <Action.OpenInBrowser
+              title="Add Funds"
+              url={wallet}
+              icon={Icon.Plus}
+            />
+          )}
+          {check && (
+            <Action.OpenInBrowser
+              title="Manage Feeds on the Dashboard"
+              url={dashboard}
+              icon={Icon.Globe}
+            />
+          )}
           {active && (
             <Action
               title="View Pinned Feed"
@@ -59,29 +82,81 @@ export default function Radar() {
     >
       {error || items.length === 0 ? (
         <Widget.EmptyState
-          title={error ? "Cannot read feeds" : "No sample matches"}
+          title={
+            error
+              ? "Cannot read feeds"
+              : check?.warning === "paused"
+                ? "Daily updates paused"
+                : !active && label === "Offline"
+                  ? "Public channels unavailable"
+                  : "No matches yet"
+          }
           subtitle={
             error
               ? "Reopen Raycast to retry"
-              : "Edit the pinned feed or browse public channels"
+              : check?.warning === "paused"
+                ? "Add funds to resume daily updates"
+                : active
+                  ? "Edit the pinned feed or browse public channels"
+                  : label === "Offline"
+                    ? "Check your connection and try again"
+                    : "Check back after the next update"
           }
         />
       ) : (
-        items.slice(0, 12).map((s) => (
+        items.slice(0, 12).map((s, index) => (
           <Widget.List.Item
             key={s.id}
             id={s.id}
-            title={s.title}
+            title={compact ? s.title : s.headline}
+            subtitle={
+              compact
+                ? undefined
+                : {
+                    value:
+                      check?.warning === "paused" && index === 0
+                        ? "Paused · Add funds"
+                        : check?.warning === "low" && index === 0
+                          ? "Low balance"
+                          : channels[s.channel].title +
+                            (s.stale || label === "Cached"
+                              ? " · Cached"
+                              : s.debut && s.channel === "repos"
+                                ? " · New"
+                                : s.change && s.change > 0
+                                  ? " · ↑ " + s.change
+                                  : ""),
+                    color: palette[s.channel],
+                  }
+            }
+            accessories={[
+              {
+                text:
+                  compact && index === 0 && check?.warning
+                    ? check.warning === "paused"
+                      ? "Paused"
+                      : "Low"
+                    : s.age,
+                tooltip: s.byline + " · " + s.activity,
+              },
+            ]}
             icon={{
-              value: icons[s.channel],
-              tooltip: (active?.name ?? "Opportunity Radar") + " · Preview",
+              value: glyph(s.channel),
+              tooltip:
+                (active?.name ?? "Opportunity Radar") +
+                " · " +
+                (check?.status ?? label),
             }}
             actions={
               <ActionPanel>
                 <Action
                   title="View Story"
                   icon={Icon.Eye}
-                  onAction={() => launch("browse", { story: s.id })}
+                  onAction={() =>
+                    active
+                      ? launch("feeds", { feedId: active.id, story: s.id })
+                      : launch("browse", { story: s.id })
+                  }
                 />
                 <Action
                   title="Find Similar Posts"

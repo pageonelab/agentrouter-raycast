@@ -1,3 +1,4 @@
+import { useRadar } from "./radar";
 import {
   Action,
   ActionPanel,
@@ -12,10 +13,12 @@ import {
 } from "@raycast/api";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
-import { connect } from "./account";
+import { accountErrorMessage, reviewChecks } from "./account";
+import { plain } from "./detail";
+import { sourceIcons } from "./icons";
 import { Feed, matches, related, terms } from "./matching";
 import { saveAndPin } from "./storage";
-import { sources, Source, Story, stories } from "./stories";
+import { sources, Source, Story } from "./stories";
 
 type Draft = {
   name: string;
@@ -25,9 +28,15 @@ type Draft = {
 };
 export type FeedMode = "similar" | "product" | "competitors";
 
-function defaults(seed?: Story, mode: FeedMode = "similar"): Draft {
+function defaults(
+  pool: Story[],
+  seed?: Story,
+  mode: FeedMode = "similar",
+): Draft {
   const peers = seed
-    ? related(seed).filter(({ post }) => post.topics[0] === seed.topics[0])
+    ? related(seed, pool).filter(
+        ({ post }) => post.topics[0] === seed.topics[0],
+      )
     : [];
   const other = peers.find(
     ({ post }) => post.product && post.product !== seed?.product,
@@ -42,7 +51,7 @@ function defaults(seed?: Story, mode: FeedMode = "similar"): Draft {
         ? topic + " competitors"
         : topic,
     products: products.filter(Boolean).join(", "),
-    terms: mode === "similar" && seed ? seed.topics.join(", ") : "",
+    terms: mode === "similar" && seed ? seed.topics.slice(0, 3).join(", ") : "",
     sources: seed
       ? [...new Set([seed.source, ...peers.map(({ post }) => post.source)])]
       : [...sources],
@@ -64,18 +73,24 @@ export function promptFor(feed: Feed) {
 
 function ConfirmFeed({ feed }: { feed: Feed }) {
   const [busy, setBusy] = useState(false);
-  const found = matches(feed);
+  const { posts, checks } = useRadar();
+  const scheduled = checks.some(
+    (c) => c.id === feed.id && c.status !== "stopped",
+  );
+  const found = matches(feed, posts);
   async function save(signIn: boolean) {
     if (busy) return;
     setBusy(true);
     try {
-      const name = signIn ? await connect() : undefined;
+      if (signIn) await reviewChecks(feed);
       await saveAndPin(feed);
       await popToRoot({ clearSearchBar: true });
       await showToast({
         style: Toast.Style.Success,
-        title: "Feed saved and pinned",
-        message: [name, feed.name, found.length + " sample matches"]
+        title: signIn
+          ? "Review daily updates in your browser"
+          : "Feed saved and pinned",
+        message: [feed.name, found.length + " local matches"]
           .filter(Boolean)
           .join(" · "),
       });
@@ -83,31 +98,34 @@ function ConfirmFeed({ feed }: { feed: Feed }) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Could not save feed",
-        message: e instanceof Error ? e.message : "Please try again.",
+        message: accountErrorMessage(e),
       });
     } finally {
       setBusy(false);
     }
   }
-  const title = feed.name.replace(/[\\`*_{}\[\]()<>#+.!|~&-]/g, "\\$&");
+  const title = plain(feed.name);
   return (
     <Detail
       navigationTitle="Save your feed"
       isLoading={busy}
       markdown={[
+        "![AgentRouter](agentrouter.png?raycast-width=48&raycast-height=48)",
         "# Save “" + title + "”",
         found.length
           ? "**" +
             found.length +
-            " sample matches**\n\n" +
+            (found.length === 1 ? " local match**" : " local matches**") +
+            "  \n" +
             found
               .slice(0, 3)
-              .map((s) => "- " + s.title)
-              .join("\n")
-          : "No sample matches yet. Go back to change the filters or save this feed for later.",
-        "---",
-        "Your feed stays on this Mac. Signing in to AgentRouter is optional and grants read access only. This preview runs no paid searches.",
-        "Press **Return** to save locally or **⌘ K** to connect AgentRouter.",
+              .map((s) => plain(s.title))
+              .join("  ·  ")
+          : "No local matches yet. You can still save this feed.",
+        scheduled
+          ? "**Daily updates still use your saved filters.** Approve your changes on the dashboard."
+          : "Save locally for free. Daily updates require your approval on the dashboard.",
+        "**Set up Daily Updates** opens the dashboard. Review your filters, schedule, daily limit and email alerts there.",
       ].join("\n\n")}
       actions={
         <ActionPanel>
@@ -117,7 +135,7 @@ function ConfirmFeed({ feed }: { feed: Feed }) {
             onAction={() => save(false)}
           />
           <Action
-            title="Continue with AgentRouter"
+            title="Set up Daily Updates"
             icon={Icon.Person}
             onAction={() => save(true)}
           />
@@ -140,13 +158,14 @@ export function FeedForm({
   feed?: Feed;
   mode?: FeedMode;
 }) {
+  const { pool } = useRadar();
   const initial = feed
     ? {
         ...feed,
         products: feed.products.join(", "),
         terms: feed.terms.join(", "),
       }
-    : defaults(seed, mode);
+    : defaults(pool, seed, mode);
   const { push } = useNavigation();
   const [error, setError] = useState<Partial<Record<keyof Draft, string>>>({});
   function submit(values: Draft) {
@@ -162,6 +181,13 @@ export function FeedForm({
       invalid.name = "Use a name with 1–60 characters.";
     if (!draft.products.length && !draft.terms.length)
       invalid.terms = "Enter at least one product or topic.";
+    if (
+      draft.terms.length > 8 ||
+      draft.products.length > 8 ||
+      [...draft.products, ...draft.terms].some((v) => v.length > 80)
+    )
+      invalid.terms =
+        "Use up to 8 products and 8 topics, each up to 80 characters.";
     if (!draft.sources.length) invalid.sources = "Choose at least one source.";
     setError(invalid);
     if (!Object.keys(invalid).length) push(<ConfirmFeed feed={draft} />);
@@ -206,16 +232,21 @@ export function FeedForm({
         error={error.sources}
       >
         {sources.map((source) => (
-          <Form.TagPicker.Item key={source} value={source} title={source} />
+          <Form.TagPicker.Item
+            key={source}
+            value={source}
+            title={source}
+            icon={sourceIcons[source]}
+          />
         ))}
       </Form.TagPicker>
       <Form.Description
         title="Matching"
-        text="Any listed product or topic from the selected sources. Separate phrases with commas."
+        text="Match any product or topic. Separate phrases with commas."
       />
       <Form.Description
-        title="Local preview"
-        text="Saving pins this feed to the widget. Results use bundled examples. No automatic checks or charges."
+        title="Daily updates"
+        text="Optional. Approve the schedule and cost on the dashboard."
       />
     </Form>
   );
@@ -224,5 +255,12 @@ export function FeedForm({
 export default function CreateFeed({
   launchContext,
 }: LaunchProps<{ launchContext: { story?: string } }>) {
-  return <FeedForm seed={stories.find((s) => s.id === launchContext?.story)} />;
+  const { pool, loading } = useRadar();
+  if (
+    loading &&
+    launchContext?.story &&
+    !pool.some((s) => s.id === launchContext.story)
+  )
+    return null;
+  return <FeedForm seed={pool.find((s) => s.id === launchContext?.story)} />;
 }
