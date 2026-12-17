@@ -1,12 +1,26 @@
-import { LocalStorage, OAuth } from "@raycast/api";
+import { LocalStorage, OAuth, open } from "@raycast/api";
 
-const api = "https://api.agentrouter.to";
+import type { Feed } from "./matching";
+
+export const dashboard =
+  "https://www.agentrouter.to/signin?next=/settings/raycast";
+export const wallet = "https://www.agentrouter.to/signin?next=/settings/wallet";
+export const api = "https://api.agentrouter.to";
 const registrationKey = "agentrouter-client-v1";
+
+// OAuth and browser errors can include a callback URL or a private feed draft.
+class AccountError extends Error {}
+
+export function accountErrorMessage(error: unknown) {
+  return error instanceof AccountError ? error.message : "Please try again.";
+}
+
 const client = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.App,
   providerId: "agentrouter-opportunity-radar",
   providerName: "AgentRouter",
-  description: "Connect a read-only account. Feeds stay on this Mac.",
+  description:
+    "Read your feeds and wallet alerts. Approve paid updates on the dashboard.",
   revocationEndpoint: api + "/oauth/revoke",
 });
 
@@ -21,6 +35,7 @@ async function register() {
   });
   const response = await fetch(api + "/oauth/register", {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_name: "Opportunity Radar for Raycast",
@@ -30,9 +45,10 @@ async function register() {
     }),
     signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error("Could not register this installation.");
+  if (!response.ok)
+    throw new AccountError("Could not register this installation.");
   const data = (await response.json()) as { client_id?: string };
-  if (!data.client_id) throw new Error("Missing OAuth client ID.");
+  if (!data.client_id) throw new AccountError("Missing OAuth client ID.");
   await LocalStorage.setItem(registrationKey, data.client_id);
   return data.client_id;
 }
@@ -40,18 +56,20 @@ async function register() {
 async function exchange(params: Record<string, string>) {
   const response = await fetch(api + "/oauth/token", {
     method: "POST",
+    redirect: "error",
     body: new URLSearchParams(params),
     signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error("Could not authorize AgentRouter.");
+  if (!response.ok) throw new AccountError("Could not authorize AgentRouter.");
   const tokens = (await response.json()) as OAuth.TokenResponse;
   if (!tokens.access_token || tokens.scope !== "read")
-    throw new Error("Expected read-only access.");
+    throw new AccountError("Expected read-only access.");
   await client.setTokens(tokens);
   return tokens.access_token;
 }
 
-export async function connect() {
+async function access(interactive: boolean) {
+  if (!interactive && !(await client.getTokens())) return;
   const id = await register();
   const session = await client.getTokens();
   let token = session?.accessToken;
@@ -67,7 +85,7 @@ export async function connect() {
         token = undefined;
       }
     } else token = undefined;
-    if (!token) {
+    if (!token && interactive) {
       const request = await client.authorizationRequest({
         clientId: id,
         endpoint: api + "/oauth/authorize",
@@ -83,11 +101,51 @@ export async function connect() {
       });
     }
   }
-  const me = await fetch(api + "/v1/me", {
+  return token;
+}
+
+export async function readChecks() {
+  const token = await access(false);
+  if (!token) return;
+  const response = await fetch(api + "/v1/raycast/feeds", {
+    redirect: "error",
+    headers: { Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("Could not sync feeds");
+  return response.json();
+}
+
+export async function reconnect() {
+  const token = await access(true);
+  if (!token) throw new AccountError("Sign in to AgentRouter to continue.");
+  const me = await fetch(api + "/v1/raycast/feeds", {
+    redirect: "error",
     headers: { Authorization: "Bearer " + token },
     signal: AbortSignal.timeout(12000),
   });
   if (me.status === 401) await client.removeTokens();
-  if (!me.ok) throw new Error("Could not verify your account. Try again.");
-  return ((await me.json()) as { account: { name?: string } }).account.name;
+  if (!me.ok)
+    throw new AccountError("Could not verify your account. Try again.");
+  const { owner, enabled } = (await me.json()) as {
+    owner: string;
+    enabled: boolean;
+  };
+  return { owner, enabled };
+}
+
+export async function reviewChecks(feed: Feed) {
+  const { owner, enabled } = await reconnect();
+  if (!enabled)
+    throw new AccountError(
+      "Daily updates are unavailable. You can still save this feed locally.",
+    );
+  const { id, name, sources, products, terms } = feed;
+  await open(
+    dashboard +
+      "#draft=" +
+      encodeURIComponent(
+        JSON.stringify({ owner, id, name, sources, products, terms }),
+      ),
+  );
 }

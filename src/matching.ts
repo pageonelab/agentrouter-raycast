@@ -1,4 +1,4 @@
-import { Story, Source, stories } from "./stories";
+import { Story, Source } from "./stories";
 
 export type Feed = {
   id: string;
@@ -19,8 +19,8 @@ export function terms(value: string) {
   ];
 }
 
-export function related(seed: Story) {
-  return stories
+export function related(seed: Story, pool: Story[]) {
+  return pool
     .filter((post) => post.id !== seed.id)
     .map((post) => ({
       post,
@@ -30,12 +30,13 @@ export function related(seed: Story) {
     .sort((a, b) => b.overlap.length - a.overlap.length);
 }
 
-export function matches(feed: Feed) {
-  return stories.filter((post) => {
+export function matches(feed: Feed, pool: Story[]) {
+  return pool.filter((post) => {
     if (!feed.sources.includes(post.source)) return false;
     const haystack = [
       post.product,
       post.title,
+      post.headline,
       post.summary,
       post.insight,
       ...post.topics,

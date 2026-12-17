@@ -1,12 +1,12 @@
-# Opportunity Radar for Raycast
+# Opportunity Radar
 
-Spot a recurring product problem and turn it into a personal feed. Open a story in the Raycast widget, compare similar requests, then pin the ones you care about.
+See what people wish their tools could do. Find a problem on Reddit or X, compare similar posts, and pin a feed to your Raycast widget on macOS or Windows.
 
-**Local preview** · The extension includes 25 examples across five channels. Some examples link to public discussions. The others illustrate possible requests, projects and launches. Source labels describe the examples. The extension does not fetch live posts, schedule searches or charge your wallet.
+**Public channels and local feeds are free.** You can use both without an account. Optional daily searches use [AgentRouter](https://www.agentrouter.to) credits after you approve them on the dashboard.
 
-## Run on macOS
+## Run from source on macOS or Windows
 
-Install [Raycast](https://www.raycast.com/) with widget support and Node.js 22.22.2 or newer. The preview was tested with Raycast 2.17.1.
+Install [Raycast](https://www.raycast.com/) 2.16 or later, Git and Node.js 22.22.2 or later. Run these commands in Terminal or PowerShell.
 
 ```sh
 git clone https://github.com/pageonelab/agentrouter-raycast.git
@@ -15,36 +15,60 @@ npm ci
 npm run dev
 ```
 
-In Raycast, open **Manage Widgets**, enable **Opportunity Radar** and select **Done**. The widget, commands and forms follow your Raycast theme. You can also search for **Browse Public Channels** without enabling the widget.
+Leave the development command running. Open **Browse Public Channels** in Raycast and add **Opportunity Radar** in **Manage Widgets**. No environment file, provider keys or local server are required. The extension reads live data from `https://api.agentrouter.to`.
 
-## Try a time tracking feed
+## Find a problem worth solving
 
-1. Open **Leaving Clockify** from the widget or the **Switching** channel.
-2. Press Return for **Find Similar Posts**. Check what the requests have in common.
-3. Press Return for **Track Similar Posts**. Edit the suggested products, topics or sources.
-4. Choose **Continue to Save** to preview the matches. Choose **Save and Pin Locally**.
-5. Open **Manage Feeds** and press ⌘ K to edit the feed, switch feeds or restore the public widget.
+Open **Browse Public Channels** and choose a channel. Open **Actions** and choose **Open Original Post** to read the source.
 
-| Command | What you can do |
+| Channel | What you’ll find |
 | --- | --- |
-| Browse Public Channels | Explore Pain Points, Switching, Breakout Repos, New Launches and Feature Requests. |
-| Find Similar Posts | Choose a starting example. Results are ranked by the number of shared topics. |
-| Create Custom Feed | Enter comma-separated products or topics. Any phrase can match, within your selected sources. |
-| Manage Feeds | View, edit, pin or delete saved feeds. Only one feed can be pinned at a time. |
+| Pain Points | Tasks people struggle with on Reddit and X |
+| Switching | People looking for alternatives and explaining why they switched |
+| Breakout Repos | Projects on GitHub Trending |
+| New Launches | Today’s Product Hunt launches and yesterday’s top picks |
+| Feature Requests | Open GitHub issues asking for new features |
 
-## Accounts and privacy
+AgentRouter refreshes the public channels every six hours. Rankings reflect each source, including discussion, recent growth, and how new a post is.
 
-Browsing, matching and saving work without signing in. Raycast stores feeds locally on your Mac. Deleting a pinned feed restores the public widget.
+## Follow a topic
 
-At the save step, press ⌘ K for two optional [AgentRouter](https://agentrouter.to) actions.
+Suppose a small team is moving from Slack to Discord to cut costs. How many other teams are looking for a cheaper chat app?
 
-- **Continue with AgentRouter** registers an OAuth client for this installation, requests the `read` scope with PKCE and verifies the account using `/v1/me`. Raycast manages the tokens. Feed filters stay local even when connected.
-- **Copy AgentRouter Prompt** copies a research request with your filters to the clipboard. You choose where to use it. Copying it does not run a search.
+1. Select a post and press Enter for **Find Similar Posts**. Results are ordered by shared topics.
+2. Choose **Track Similar Posts**. Edit the suggested products, topics, and sources.
+3. Choose **Continue to Save** to preview local matches, then **Save and Pin Locally**.
+4. In **Manage Widgets**, enable **Opportunity Radar**. Choose **Cards** for larger headlines or **Compact List** for more posts.
 
-## Development
+To start from scratch, open **Create Custom Feed**. Try `Slack, Discord, Microsoft Teams` under **Products** and `team chat, meeting notes` under **Include**. Local feeds match any listed product or phrase in the public posts from your selected sources.
 
-The example data lives in [stories.ts](src/stories.ts) and the matching rules in [matching.ts](src/matching.ts). Run `npm run typecheck` to check TypeScript or `npm run build` to build all commands and the widget.
+Use **Manage Feeds** to edit a feed, pin a different one, or restore the public widget. Only one feed can be pinned at a time.
+
+## Optional paid searches
+
+Daily updates run a separate search for your filters, even when Raycast is closed.
+
+1. In **Manage Feeds**, choose **Set up Daily Updates**. Sign in to AgentRouter with the same account in Raycast and your browser.
+2. Review the filters, UTC hour, and daily spending limit per feed. Choose $0.05, $0.10, or $0.25. You can turn on email alerts for low balances and skipped updates.
+3. Choose **Enable daily updates** on the dashboard to authorize recurring searches. A completed search can cost credits even if it finds no matches.
+
+If your balance is too low, the search is skipped at no charge. Add funds to resume at the next scheduled time.
+
+**To stop future charges**, open [Raycast settings in AgentRouter](https://www.agentrouter.to/signin?next=/settings/raycast) and choose **Stop updates**. An in-progress search may still be charged. Editing or deleting a local feed, disconnecting your account, or uninstalling the extension leaves the schedule in place. Review and approve edits on the dashboard to change an existing schedule.
+
+## Privacy
+
+- Local matching runs on this device. Raycast caches public results for up to 24 hours and keeps up to 300 story IDs and timestamps to prioritize unread posts.
+- AgentRouter uses GPT-6 Luna to screen public titles and excerpts for spam and relevance. This review excludes your private filters and scheduled results.
+- **Sync Scheduled Feeds** uses read-only OAuth access to retrieve your feeds, matches, and balance. Raycast stores the tokens. When you set up daily updates, your draft filters travel to the dashboard in the URL fragment.
+- **Copy AgentRouter Prompt** copies text to the clipboard.
+
+## Contributing
+
+Run `npm run typecheck`, `npm run lint` and `npm run build` before submitting changes. Raycast may require an organization member to sign in to the Raycast CLI to validate the publisher.
+
+Keep API keys and provider credentials on the server. Before sharing logs, screenshots or bug reports, remove authorization headers, sign-in links, private feed filters and wallet details. Never paste secrets into a public issue or pull request.
 
 ## License
 
-[MIT](LICENSE) · The radar icon uses artwork from [Lucide](https://lucide.dev/icons/radar). See [third-party notices](THIRD-PARTY-NOTICES).
+[MIT](LICENSE) · The app icon is the AgentRouter brand mark. See [third-party notices](THIRD-PARTY-NOTICES) for [Lucide](https://lucide.dev/) icons and source marks.
