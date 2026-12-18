@@ -33,24 +33,26 @@ function defaults(
   seed?: Story,
   mode: FeedMode = "similar",
 ): Draft {
-  const peers = seed
-    ? related(seed, pool).filter(
-        ({ post }) => post.topics[0] === seed.topics[0],
-      )
-    : [];
-  const other = peers.find(
-    ({ post }) => post.product && post.product !== seed?.product,
-  )?.post.product;
-  const productOnly = mode === "product" && seed?.product;
+  if (
+    seed &&
+    (mode === "product" ||
+      (mode === "similar" &&
+        (seed.channel === "repos" || seed.channel === "launches")))
+  ) {
+    const product = seed.product || seed.headline;
+    return {
+      name: product.slice(0, 60),
+      products: product.slice(0, 80),
+      terms: "",
+      sources: [seed.source],
+    };
+  }
+  const peers = seed ? related(seed, pool) : [];
   const topic = seed?.topics[0] ?? "";
-  const products = productOnly ? [seed.product] : [seed?.product, other];
+
   return {
-    name: productOnly
-      ? seed.product!
-      : mode === "competitors"
-        ? topic + " competitors"
-        : topic,
-    products: products.filter(Boolean).join(", "),
+    name: mode === "competitors" ? topic + " competitors" : topic,
+    products: seed?.product ?? "",
     terms: mode === "similar" && seed ? seed.topics.slice(0, 3).join(", ") : "",
     sources: seed
       ? [...new Set([seed.source, ...peers.map(({ post }) => post.source)])]

@@ -10,7 +10,7 @@ export default function Browse({
   launchContext,
 }: LaunchProps<{ launchContext: { story?: string } }>) {
   const [source, setSource] = useState<Source>();
-  const { posts: stories, pool, label, loading } = useRadar();
+  const { channelPosts: stories, pool, label, loading } = useRadar();
   const story = pool.find((s) => s.id === launchContext?.story);
   if (story) return <Results channel={story.channel} selected={story.id} />;
   const visible = (Object.keys(channels) as Channel[]).filter((id) =>

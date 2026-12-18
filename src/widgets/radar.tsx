@@ -8,14 +8,20 @@ import {
   Widget,
 } from "@raycast/api";
 import { glyph, palette } from "../icons";
-import { channels } from "../stories";
+import {
+  channels,
+  openTitle,
+  storyBadge,
+  storyTooltip,
+  trackTitle,
+} from "../stories";
 import { useRadar } from "../radar";
 import { publicPicks } from "../picks";
 import { wallet, dashboard } from "../account";
 import { useLibrary } from "../storage";
 
 function launch(
-  name: "browse" | "similar" | "create-feed" | "feeds",
+  name: "browse" | "create-feed" | "feeds",
   context?: { story: string } | { feedId: string; story?: string },
 ) {
   return launchCommand({
@@ -34,7 +40,7 @@ export default function Radar() {
   const check = checks.find((c) => c.id === active?.id);
   const items = active
     ? forFeed(active)
-    : publicPicks(stories).slice(0, compact ? 9 : 12);
+    : publicPicks(stories, compact ? 3 : 4);
   return (
     <Widget.List
       layout={compact ? Widget.List.Layout.Rows : Widget.List.Layout.Tiles}
@@ -118,14 +124,14 @@ export default function Radar() {
                         ? "Paused · Add funds"
                         : check?.warning === "low" && index === 0
                           ? "Low balance"
-                          : channels[s.channel].title +
+                          : (s.channel === "requests"
+                              ? "Issues"
+                              : channels[s.channel].title) +
                             (s.stale || label === "Cached"
                               ? " · Cached"
-                              : s.debut && s.channel === "repos"
-                                ? " · New"
-                                : s.change && s.change > 0
-                                  ? " · ↑ " + s.change
-                                  : ""),
+                              : s.change && s.change > 0
+                                ? " · ↑ " + s.change
+                                : ""),
                     color: palette[s.channel],
                   }
             }
@@ -136,8 +142,10 @@ export default function Radar() {
                     ? check.warning === "paused"
                       ? "Paused"
                       : "Low"
-                    : s.age,
-                tooltip: s.byline + " · " + s.activity,
+                    : compact && (s.stale || label === "Cached")
+                      ? "Cached · " + storyBadge(s)
+                      : storyBadge(s),
+                tooltip: storyTooltip(s),
               },
             ]}
             icon={{
@@ -158,13 +166,9 @@ export default function Radar() {
                       : launch("browse", { story: s.id })
                   }
                 />
+                <Action.OpenInBrowser title={openTitle(s)} url={s.url} />
                 <Action
-                  title="Find Similar Posts"
-                  icon={Icon.MagnifyingGlass}
-                  onAction={() => launch("similar", { story: s.id })}
-                />
-                <Action
-                  title="Track Similar Posts"
+                  title={trackTitle(s)}
                   icon={Icon.Pin}
                   onAction={() => launch("create-feed", { story: s.id })}
                 />
