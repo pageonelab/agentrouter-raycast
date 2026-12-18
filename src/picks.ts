@@ -7,7 +7,7 @@ function opened(): Record<string, number> {
   return JSON.parse(history.get(key) ?? "{}");
 }
 export function markOpened(story: Story) {
-  if (!story.sourceChecked) return;
+  if (!story.sourceChecked || story.channel === "repos") return;
   const previous = opened();
   previous[story.id] = story.sourceChecked;
   const recent = Object.entries(previous)
@@ -16,7 +16,7 @@ export function markOpened(story: Story) {
   history.set(key, JSON.stringify(Object.fromEntries(recent)));
 }
 
-export function publicPicks(posts: Story[]) {
+export function publicPicks(posts: Story[], pageSize: 3 | 4) {
   const read = opened();
   function priority(p: Story) {
     const seen = read[p.id];
@@ -24,12 +24,21 @@ export function publicPicks(posts: Story[]) {
     if (!seen || (rising && (p.sourceChecked ?? 0) > seen)) return 0;
     return 1;
   }
-  const byRead = [...posts].sort((a, b) => priority(a) - priority(b));
+  // Keep a spot in each group for the podium, independent of reading history.
+  const repos = posts.filter((p) => p.channel === "repos");
+  const byRead = posts
+    .filter((p) => p.channel !== "repos")
+    .sort((a, b) => priority(a) - priority(b));
   const first = [
     byRead.find((s) => s.channel === "pain"),
     byRead.find((s) => s.channel === "switching"),
-    byRead.find((s) => s.channel === "repos"),
-    byRead.find((s) => s.channel === "launches" || s.channel === "requests"),
+    byRead.find((s) => s.channel === "launches"),
+    byRead.find((s) => s.channel === "requests"),
   ].filter((s): s is Story => !!s);
-  return [...first, ...byRead.filter((s) => !first.includes(s))];
+  const picks = [...first, ...byRead.filter((s) => !first.includes(s))];
+  repos
+    .slice(0, 3)
+    .forEach((repo, i) => picks.splice(2 + i * pageSize, 0, repo));
+  picks.push(...repos.slice(3));
+  return picks.slice(0, 3 * pageSize);
 }

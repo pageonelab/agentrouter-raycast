@@ -12,6 +12,7 @@ import { markOpened } from "./picks";
 import { FeedForm } from "./create-feed";
 import { channelTile, sourceIcons } from "./icons";
 import { storyDetail } from "./detail";
+import { dailyUrl } from "./trending";
 import { Feed, related, RelatedPost } from "./matching";
 import {
   channels,
@@ -19,6 +20,8 @@ import {
   Source,
   Story,
   openTitle,
+  storyBadge,
+  storyTooltip,
   trackTitle,
 } from "./stories";
 
@@ -38,6 +41,9 @@ function Actions({
       <ActionPanel.Section>
         {!compareOnly && (
           <Action.OpenInBrowser title={openTitle(story)} url={story.url} />
+        )}
+        {story.channel === "repos" && (
+          <Action.OpenInBrowser title="Open GitHub Trending" url={dailyUrl} />
         )}
         {relatedPosts.length > 0 && (
           <Action.Push
@@ -131,14 +137,22 @@ export function Results({
   const { push } = useNavigation();
   const [filter, setFilter] = useState<string>(channel ?? "all");
   const seed = comparison?.seed;
-  const { posts: stories, pool, label, forFeed, checks, loading } = useRadar();
+  const {
+    posts: stories,
+    channelPosts,
+    pool,
+    label,
+    forFeed,
+    checks,
+    loading,
+  } = useRadar();
   const scheduled = checks.find((c) => c.id === feed?.id);
   // Use the exact matches counted on the previous screen, even if a refresh runs.
   const results = (
     comparison?.matches ??
     (feed
       ? forFeed(feed)
-      : stories.filter(
+      : (filter === "all" ? stories : channelPosts).filter(
           (s) =>
             (!source || source === s.source) &&
             (filter === "all" || s.channel === filter),
@@ -196,7 +210,7 @@ export function Results({
               .filter(
                 ([id]) =>
                   !source ||
-                  stories.some(
+                  channelPosts.some(
                     (post) => post.channel === id && post.source === source,
                   ),
               )
@@ -282,8 +296,8 @@ export function Results({
                   {
                     text: compareOnly
                       ? relatedPosts.length + " related"
-                      : post.age,
-                    tooltip: post.activity,
+                      : storyBadge(post),
+                    tooltip: storyTooltip(post),
                   },
                 ]}
                 detail={storyDetail(post, overlap, {
