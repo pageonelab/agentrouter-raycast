@@ -211,6 +211,13 @@ export function storyDetail(
           {language && (
             <Metadata.Label title="Language" text={language} icon={Icon.Code} />
           )}
+          {launch && post.sourceChecked && (
+            <Metadata.Label
+              title="Leaderboard checked"
+              text={new Date(post.sourceChecked).toLocaleString()}
+              icon={Icon.Clock}
+            />
+          )}
           {tags.length > 0 && (
             <Metadata.TagList title="Activity">{tags}</Metadata.TagList>
           )}

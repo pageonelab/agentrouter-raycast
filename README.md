@@ -15,7 +15,9 @@ npm ci
 npm run dev
 ```
 
-Leave the development command running. Open **Browse Public Channels** in Raycast and add **Opportunity Radar** in **Manage Widgets**. No environment file, provider keys or local server are required. The extension reads live data from `https://api.agentrouter.to`.
+Leave the development command running. Open **Browse Public Channels** in Raycast and add **Opportunity Radar** in **Manage Widgets**. No environment file, provider keys or local server are required. The extension reads public data from `https://api.agentrouter.to` and [GitHub Trending](https://github.com/trending?since=daily).
+
+To [test a distribution build](https://developers.raycast.com/basics/prepare-an-extension-for-store) before submitting a Store PR, let the first development build finish registering the extension, stop it with Ctrl+C, then run `npm run build`. Reopen the command or widget in Raycast. The local installation uses the same live data and runs without a development server. Running `npm run dev` again restores live reloading.
 
 ## Find a problem worth solving
 
@@ -24,12 +26,16 @@ Open **Browse Public Channels** and choose a channel. Select an item and press E
 | Channel | What you’ll find |
 | --- | --- |
 | Pain Points | Tasks people struggle with on Reddit and X |
-| Switching | People looking for alternatives and explaining why they switched |
+| Switching | People evaluating replacements for software they use or explaining their own migration |
 | Breakout Repos | Projects on GitHub Trending |
-| New Launches | Today’s Product Hunt launches and yesterday’s top picks |
-| Feature Requests | Open GitHub issues asking for new features |
+| New Launches | Product Hunt snapshots by Pacific date. Hover over a rank to see the collection time. |
+| Feature Requests | Open GitHub issues asking for concrete software changes, excluding pricing debates and issues labeled as duplicates |
 
-AgentRouter refreshes the public channels every six hours. Rankings reflect each source, including discussion, recent growth, and how new a post is.
+AgentRouter refreshes its public posts every six hours. Pain Points and Switching each show up to 20 screened posts. Posts from the past 72 hours come first. Older posts can fill open spots for up to seven days after publication. A post can qualify for both channels and appears once in combined views.
+
+Breakout Repos reads the full GitHub daily chart directly and caches it for five minutes. Each rank and star count comes from the same page. If GitHub is unavailable, Raycast shows the last cached chart for up to 24 hours or unranked AgentRouter picks. Choose **Open GitHub Trending** to compare the current chart.
+
+The public widget starts with one item from each available channel. Discussions favor unread posts. Their badges show time since posting, while feature requests show time since the last issue update. Breakout Repos keeps GitHub’s order even after you read a repository. New Launches shows the launch day and the Product Hunt rank when available. Hover over a badge for details.
 
 ## Follow a topic
 
@@ -61,7 +67,7 @@ If your balance is too low, the search is skipped at no charge. Add funds to res
 ## Privacy
 
 - Local matching runs on this device. Raycast caches public results for up to 24 hours and keeps up to 300 story IDs and timestamps to prioritize unread posts.
-- AgentRouter uses GPT-6 Luna to screen public titles and excerpts for spam and relevance. This review excludes your private filters and scheduled results.
+- AgentRouter screens public titles and excerpts for spam and relevance with GPT-6 Luna. The extension requests the same public daily chart from GitHub for everyone, without sending feed filters. Repository names and metrics come directly from GitHub. Descriptions appear only when AgentRouter has a matching screened entry.
 - **Sync Scheduled Feeds** uses read-only OAuth access to retrieve your feeds, matches, and balance. Raycast stores the tokens. When you set up daily updates, your draft filters travel to the dashboard in the URL fragment.
 - **Copy AgentRouter Prompt** copies text to the clipboard.
 
